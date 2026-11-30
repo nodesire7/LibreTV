@@ -2,7 +2,7 @@
   "name": "libretv",
   "version": "2.24.0",
   "private": true,
-  "description": "免费在线视频搜索与观看平台（Next.js 重构版）",
+  "description": "GBT 在线影院 · GBTGame 影视聚合搜索与在线观看平台",
   "license": "AGPL-3.0-or-later",
   "scripts": {
     "dev": "next dev -p 8080",

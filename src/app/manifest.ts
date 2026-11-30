@@ -2,26 +2,13 @@ import type { MetadataRoute } from 'next';
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'LibreTV - 免费在线视频搜索与观看平台',
-    short_name: 'LibreTV',
-    description: '免费在线视频搜索与观看平台',
+    name: 'GBT 在线影院 - 免费在线视频搜索与观看平台',
+    short_name: 'GBT 影院',
+    description: 'GBTGame 影视聚合搜索、在线观看与 IPTV 直播',
     start_url: '/',
     display: 'standalone',
     background_color: '#111111',
     theme_color: '#0b101a',
-    icons: [
-      {
-        src: '/icons/icon-192.png',
-        sizes: '192x192',
-        type: 'image/png',
-        purpose: 'any',
-      },
-      {
-        src: '/icons/icon-512.png',
-        sizes: '512x512',
-        type: 'image/png',
-        purpose: 'any',
-      },
-    ],
+    icons: [{ src: '/icons/gbt-cinema.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }],
   };
 }

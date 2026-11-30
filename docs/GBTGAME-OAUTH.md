@@ -1,4 +1,4 @@
-# GBTGame OAuth 部署（定制版）
+# GBT 在线影院 · OAuth 与 Docker 部署
 
 原版密码模式保持兼容。启用 OAuth 后，旧 PASSWORD 会话和密码登录均被拒绝；无需独立注册。首次部署先测试，不直接覆盖运行中容器。默认 OAuth 端点参考 PanIndex 的 GBT 插件协议，需在真实插件上核实。浏览器本地 IndexedDB / localStorage 保持原样；不是服务端多用户数据同步，同一浏览器不同账号仍共享原本的本地记录。
 

@@ -9,10 +9,10 @@ export default function AboutPage() {
       <Header />
       <main className="flex-1 max-w-2xl w-full mx-auto px-4 py-10 space-y-8">
         <section>
-          <h1 className="text-xl font-bold text-content mb-3">关于 LibreTV</h1>
+          <h1 className="text-xl font-bold text-content mb-3">关于 GBT 在线影院</h1>
           <p className="text-sm text-muted leading-relaxed">
-            LibreTV 是一个免费的在线视频搜索与观看平台。输入片名即可在多个点播源中聚合搜索，
-            无需注册、无内嵌广告、不存储任何视频文件。所有播放内容均来自第三方公开接口。
+            GBT 在线影院 是一个免费的在线视频搜索与观看平台。输入片名即可在多个点播源中聚合搜索，
+            使用 GBTGame 论坛账号登录，无需单独注册；不存储任何视频文件。所有播放内容均来自第三方公开接口。
           </p>
         </section>
 
@@ -31,11 +31,14 @@ export default function AboutPage() {
         <section>
           <h2 className="text-base font-semibold text-content mb-2.5">隐私与数据</h2>
           <p className="text-sm text-muted leading-relaxed">
-            你的搜索历史、观看进度等数据仅保存在本设备浏览器中（IndexedDB），不会上传到服务器。
-            聚合搜索请求由服务端代理转发，第三方数据源不会看到你的 IP 地址。
+            搜索历史、观看进度等保存在本设备浏览器中（IndexedDB）。登录通过 GBTGame OAuth 完成，本站使用签名会话 Cookie。搜索由服务端代理，部分播放资源可能由浏览器直接请求第三方。
           </p>
         </section>
 
+        <section>
+          <h2 className="text-base font-semibold text-content mb-2.5">开源说明</h2>
+          <p className="text-sm text-muted leading-relaxed">GBT 在线影院基于 <a className="text-accent" href="https://github.com/LibreSpark/LibreTV" target="_blank" rel="noopener noreferrer">LibreTV</a> 二次开发，遵循 AGPL-3.0 许可证。<a className="text-accent" href="https://github.com/nodesire7/LibreTV/tree/gbtgame-oauth" target="_blank" rel="noopener noreferrer">查看本项目源码</a>。</p>
+        </section>
         <section>
           <h2 className="text-base font-semibold text-content mb-2.5">免责声明</h2>
           <p className="text-sm text-faint leading-relaxed">

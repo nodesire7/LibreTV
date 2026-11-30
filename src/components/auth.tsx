@@ -201,7 +201,7 @@ function LoginModal({
         className="bg-surface-raised rounded-xl p-6 w-full max-w-sm mx-4 shadow-2xl"
         role="dialog"
         aria-modal="true"
-        aria-label={setupRequired ? '需要配置密码' : '访问验证'}
+        aria-label={setupRequired ? '需要配置认证' : 'GBT 在线影院登录'}
       >
         {setupRequired ? (
           <>
@@ -210,7 +210,7 @@ function LoginModal({
           </>
         ) : (
           <>
-            <h2 className="text-lg font-semibold text-content mb-1">访问验证</h2>
+            <h2 className="text-lg font-semibold text-content mb-1">GBT 在线影院</h2>
             {mode === 'oauth' && (
               <>
                 <p className="text-sm text-muted mb-4">使用现有 GBTGame 论坛账号登录，无需单独注册。</p>

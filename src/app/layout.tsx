@@ -4,22 +4,17 @@ import { Providers } from '@/components/providers';
 
 export const metadata: Metadata = {
   title: {
-    default: 'LibreTV - 免费在线视频搜索与观看平台',
-    template: '%s - LibreTV',
+    default: 'GBT 在线影院 - 影视搜索与在线观看',
+    template: '%s - GBT 在线影院',
   },
   description:
-    'LibreTV 是一个免费的在线视频搜索平台，无广告、安全，提供来自多个视频源的内容搜索与观看服务，无需注册即可使用。',
+    'GBT 在线影院提供影视聚合搜索、在线观看和 IPTV 直播服务，使用 GBTGame 论坛账号登录。',
+  applicationName: 'GBT 在线影院',
+  openGraph: { siteName: 'GBT 在线影院', title: 'GBT 在线影院', description: '影视聚合搜索、在线观看与 IPTV 直播。', url: 'https://tv.gbtgame.me/' },
   manifest: '/manifest.webmanifest',
-  // 图标与门户站（LibreTV-portal）同一套：同一张 artwork 导出的多尺寸 + 根目录 favicon.ico 兜底。
-  // 只声明单张 512 时，抓取端只能拿大图缩放，小尺寸下易糊、看起来「没填满」。
   icons: {
-    icon: [
-      { url: '/favicon.ico', sizes: '48x48' },
-      { url: '/icons/icon-96.png', sizes: '96x96', type: 'image/png' },
-      { url: '/icons/icon-192.png', sizes: '192x192', type: 'image/png' },
-      { url: '/icons/icon-512.png', sizes: '512x512', type: 'image/png' },
-    ],
-    apple: [{ url: '/icons/apple-touch-icon.png', sizes: '180x180', type: 'image/png' }],
+    icon: [{ url: '/icons/gbt-cinema.svg', type: 'image/svg+xml', sizes: 'any' }],
+    apple: [{ url: '/icons/gbt-cinema.svg' }],
   },
 };
 
