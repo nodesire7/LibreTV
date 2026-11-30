@@ -6,7 +6,7 @@ import { getEnvSubscriptions } from '@/lib/env-subscriptions';
 import { getEnvRecommendSource } from '@/lib/env-recommend-source';
 import { getEnvImageMode } from '@/lib/env-image-mode';
 
-import { authMode, guestConfig } from '@/lib/oauth-config';
+import { authMode } from '@/lib/oauth-config';
 
 export const runtime = 'nodejs';
 
@@ -18,7 +18,6 @@ export async function GET(req: Request) {
     passwordRequired,
     verified,
     authMode: authMode(),
-    guestEnabled: Boolean(guestConfig()),
     user: verified && authMode() === 'oauth' ? oauthIdentityFromCookieHeader(req.headers.get('cookie')) : null,
     // 构建时由 next.config.ts 从 package.json 注入
     version: process.env.APP_VERSION || 'dev',

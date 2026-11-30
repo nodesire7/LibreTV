@@ -126,8 +126,7 @@ export interface BangumiCalendarResponse {
 
 export interface AuthStatusResponse {
   authMode?: 'oauth' | 'password';
-  guestEnabled?: boolean;
-  user?: { kind: 'oauth' | 'guest'; id: string; name: string } | null;
+  user?: { kind: 'oauth'; id: string; name: string } | null;
   /** 服务器是否配置了 PASSWORD */
   passwordRequired: boolean;
   /** 当前会话是否已验证 */

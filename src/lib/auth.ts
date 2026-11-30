@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { authMode, oauthConfig, guestConfig } from './oauth-config';
+import { authMode, oauthConfig } from './oauth-config';
 
 /**
  * 会话鉴权：httpOnly cookie + HMAC 签名。
@@ -118,8 +118,8 @@ if (typeof setInterval === 'function') {
 
 
 // Distinct signed payloads prevent a legacy shared-password cookie from being accepted in OAuth mode.
-export type OAuthIdentity = { kind: 'oauth' | 'guest'; id: string; name: string };
-type OAuthSession = OAuthIdentity & { expiresAt: number; binding?: string };
+export type OAuthIdentity = { kind: 'oauth'; id: string; name: string };
+type OAuthSession = OAuthIdentity & { expiresAt: number };
 
 function safeEqual(a: string, b: string): boolean {
   const aa = Buffer.from(a);
@@ -127,22 +127,10 @@ function safeEqual(a: string, b: string): boolean {
   return aa.length === bb.length && crypto.timingSafeEqual(aa, bb);
 }
 
-function guestBinding(code: string, expiry: number): string {
-  return hmac('guest-config:' + expiry + ':' + code);
-}
-
-export function checkGuestCode(input: string): boolean {
-  const guest = guestConfig();
-  return Boolean(guest && safeEqual(hmac(input), hmac(guest.code)));
-}
-
 export function signOAuthSession(identity: OAuthIdentity) {
   if (!oauthConfig()) throw new Error('OAuth is not configured');
-  const guest = identity.kind === 'guest' ? guestConfig() : null;
-  if (identity.kind === 'guest' && !guest) throw new Error('Guest expired');
-  const expiresAt = Math.min(Date.now() + 24 * 60 * 60 * 1000, guest?.expiry ?? Infinity);
-  const payload: OAuthSession = { ...identity, expiresAt,
-    ...(guest ? { binding: guestBinding(guest.code, guest.expiry) } : {}) };
+  const expiresAt = Date.now() + 24 * 60 * 60 * 1000;
+  const payload: OAuthSession = { ...identity, expiresAt };
   const data = Buffer.from(JSON.stringify(payload)).toString('base64url');
   const signed = 'v2.' + data;
   return { token: signed + '.' + hmac('oauth-session:' + signed), expiresAt };
@@ -157,10 +145,7 @@ export function readOAuthSession(token: string | null | undefined): OAuthIdentit
     const session = JSON.parse(Buffer.from(data, 'base64url').toString('utf8')) as OAuthSession;
     if (typeof session.id !== 'string' || !session.id || typeof session.name !== 'string' ||
         !Number.isFinite(session.expiresAt) || session.expiresAt <= Date.now()) return null;
-    if (session.kind === 'guest') {
-      const guest = guestConfig();
-      if (!guest || !session.binding || !safeEqual(session.binding, guestBinding(guest.code, guest.expiry))) return null;
-    } else if (session.kind !== 'oauth') return null;
+    if (session.kind !== 'oauth') return null;
     return { kind: session.kind, id: session.id, name: session.name };
   } catch {
     return null;

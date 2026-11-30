@@ -44,7 +44,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [verified, setVerified] = useState(false);
   const [setupRequired, setSetupRequired] = useState(false);
   const [mode, setMode] = useState<'oauth' | 'password'>('password');
-  const [guestEnabled, setGuestEnabled] = useState(false);
   const [oauthError, setOauthError] = useState('');
   const [version, setVersion] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
@@ -59,7 +58,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .then((s) => {
         if (cancelled) return;
         setMode(s.authMode ?? 'password');
-        setGuestEnabled(Boolean(s.guestEnabled));
         setVerified(s.verified);
         const url = new URL(window.location.href);
         if (url.searchParams.has('oauth_error')) {
@@ -136,7 +134,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         <LoginModal
           setupRequired={setupRequired}
           mode={mode}
-          guestEnabled={guestEnabled}
           oauthError={oauthError}
           onSuccess={handleLoginSuccess}
           onClose={() => setModalOpen(false)}
@@ -149,14 +146,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 function LoginModal({
   setupRequired,
   mode,
-  guestEnabled,
   oauthError,
   onSuccess,
   onClose,
 }: {
   setupRequired: boolean;
   mode: 'oauth' | 'password';
-  guestEnabled: boolean;
   oauthError: string;
   onSuccess: () => void;
   onClose: () => void;
@@ -223,8 +218,8 @@ function LoginModal({
                 <a href="/api/auth/gbtgame" className="btn-primary w-full block text-center">使用 GBTGame 账号登录</a>
               </>
             )}
-            {(mode === 'password' || guestEnabled) && <>
-            <p className="text-sm text-muted mt-4 mb-4">{mode === 'oauth' ? '或使用管理员发放的临时访问码' : '请输入密码继续访问'}</p>
+            {mode === 'password' && <>
+            <p className="text-sm text-muted mt-4 mb-4">请输入密码继续访问</p>
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -237,7 +232,7 @@ function LoginModal({
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className="input w-full"
-                placeholder={mode === 'oauth' ? '临时访问码' : '密码'}
+                placeholder="密码"
                 autoComplete="current-password"
               />
               {error && <p className="mt-2 text-sm text-danger">{error}</p>}

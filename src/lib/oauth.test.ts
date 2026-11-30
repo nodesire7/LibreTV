@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { authMode, oauthConfig, guestConfig } from './oauth-config';
-import { checkGuestCode, signOAuthSession, verifySession, signSession, readOAuthSession } from './auth';
+import { authMode, oauthConfig } from './oauth-config';
+import { signOAuthSession, verifySession, signSession, readOAuthSession } from './auth';
 import { startOAuth, checkFlow, parseIdentity, exchangeIdentity } from './oauth-client';
 
 beforeEach(() => {
@@ -10,8 +10,6 @@ beforeEach(() => {
   vi.stubEnv('PROXY_SECRET', 'x'.repeat(64));
   vi.stubEnv('PASSWORD', 'old-password');
   vi.stubEnv('OAUTH_PKCE', 'true');
-  vi.stubEnv('GUEST_ACCESS_CODE', '');
-  vi.stubEnv('GUEST_EXPIRES_AT', '');
 });
 afterEach(() => { vi.unstubAllEnvs(); vi.unstubAllGlobals(); vi.useRealTimers(); });
 
@@ -33,19 +31,9 @@ describe('GBTGame OAuth integration', () => {
     vi.setSystemTime(Date.now() + 25 * 3600_000);
     expect(verifySession(token)).toBe(false);
   });
-  it('guest is opt-in and expires or is revoked by changing code', () => {
-    expect(guestConfig()).toBeNull();
-    vi.stubEnv('GUEST_ACCESS_CODE', 'test-guest-code-long');
-    vi.stubEnv('GUEST_EXPIRES_AT', new Date(Date.now() + 60_000).toISOString());
-    expect(checkGuestCode('wrong')).toBe(false);
-    expect(checkGuestCode('test-guest-code-long')).toBe(true);
-    const session = signOAuthSession({ kind: 'guest', id: 'guest', name: 'Guest' });
-    expect(session.expiresAt).toBeLessThanOrEqual(Date.now() + 60_000);
-    expect(verifySession(session.token)).toBe(true);
-    vi.stubEnv('GUEST_ACCESS_CODE', 'another-guest-code-long');
-    expect(verifySession(session.token)).toBe(false);
-    vi.stubEnv('GUEST_EXPIRES_AT', '2000-01-01T00:00:00Z');
-    expect(guestConfig()).toBeNull();
+  it('rejects non-OAuth identities even with a valid signature', () => {
+    const token = signOAuthSession({ kind: 'guest', id: 'guest', name: 'Guest' } as unknown as Parameters<typeof signOAuthSession>[0]).token;
+    expect(verifySession(token)).toBe(false);
   });
   it('uses browser-bound state and S256 when enabled', () => {
     const res = startOAuth(oauthConfig()!);

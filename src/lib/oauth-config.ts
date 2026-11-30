@@ -35,12 +35,3 @@ export function oauthConfig() {
   }
 }
 
-export function guestConfig() {
-  if (!oauthConfig()) return null;
-  const code = process.env.GUEST_ACCESS_CODE;
-  const rawExpiry = process.env.GUEST_EXPIRES_AT;
-  if (!code || code.length < 16 || !rawExpiry || !/Z$/.test(rawExpiry)) return null;
-  const expiry = Date.parse(rawExpiry);
-  if (!Number.isFinite(expiry) || expiry <= Date.now()) return null;
-  return { code, expiry };
-}

@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server';
 import { SESSION_COOKIE, checkRateLimit, sessionFromCookieHeader, signSession, checkPassword, clearRateLimit } from '@/lib/auth';
 
-import { authMode, guestConfig } from '@/lib/oauth-config';
-import { checkGuestCode, signOAuthSession, isAuthConfigured, oauthIdentityFromCookieHeader } from '@/lib/auth';
+import { authMode } from '@/lib/oauth-config';
+import { isAuthConfigured, oauthIdentityFromCookieHeader } from '@/lib/auth';
 
 export const runtime = 'nodejs';
 
@@ -23,7 +23,7 @@ export async function POST(req: Request) {
   }
 
   const mode = authMode();
-  if (mode === 'oauth' && !guestConfig()) {
+  if (mode === 'oauth') {
     return NextResponse.json({ success: false, error: '请使用 GBTGame OAuth 登录' }, { status: 403 });
   }
 
@@ -35,21 +35,20 @@ export async function POST(req: Request) {
     return NextResponse.json({ success: false, error: '请求格式错误' }, { status: 400 });
   }
 
-  if (!(mode === 'oauth' ? checkGuestCode(password) : checkPassword(password))) {
+  if (!checkPassword(password)) {
     return NextResponse.json({ success: false, error: '密码错误' }, { status: 401 });
   }
 
   clearRateLimit(ip);
-  const { token, expiresAt } = mode === 'oauth'
-    ? signOAuthSession({ kind: 'guest', id: 'guest', name: '临时访客' }) : signSession();
+  const { token, expiresAt } = signSession();
   const res = NextResponse.json({ success: true }, { headers: { 'Cache-Control': 'private, no-store' } });
   // Cookie Secure 策略：COOKIE_SECURE 环境变量显式覆盖；否则按 x-forwarded-proto 推导。
   // 不能依赖 req.url——Next.js Route Handler 中它是内部转发地址，并非用户侧的原始协议。
-  const secure = mode === 'oauth' || (process.env.COOKIE_SECURE === 'true'
+  const secure = process.env.COOKIE_SECURE === 'true'
     ? true
     : process.env.COOKIE_SECURE === 'false'
       ? false
-      : (req.headers.get('x-forwarded-proto')?.split(',')[0]?.trim() ?? 'http') === 'https');
+      : (req.headers.get('x-forwarded-proto')?.split(',')[0]?.trim() ?? 'http') === 'https';
   res.cookies.set(SESSION_COOKIE, token, {
     httpOnly: true,
     sameSite: 'lax',
