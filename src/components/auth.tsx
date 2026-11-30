@@ -43,6 +43,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [checked, setChecked] = useState(false);
   const [verified, setVerified] = useState(false);
   const [setupRequired, setSetupRequired] = useState(false);
+  const [mode, setMode] = useState<'oauth' | 'password'>('password');
+  const [guestEnabled, setGuestEnabled] = useState(false);
+  const [oauthError, setOauthError] = useState('');
   const [version, setVersion] = useState<string | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const { toast } = useToast();
@@ -55,7 +58,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .fetchQuery({ queryKey: STATUS_QUERY_KEY, queryFn: () => api.status() })
       .then((s) => {
         if (cancelled) return;
+        setMode(s.authMode ?? 'password');
+        setGuestEnabled(Boolean(s.guestEnabled));
         setVerified(s.verified);
+        const url = new URL(window.location.href);
+        if (url.searchParams.has('oauth_error')) {
+          setOauthError('GBTGame 登录未完成，请重试。');
+          url.searchParams.delete('oauth_error');
+          window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+          setModalOpen(true);
+        } else if (s.authMode === 'oauth' && !s.verified) {
+          setModalOpen(true);
+        }
         setSetupRequired(!s.passwordRequired);
         setVersion(s.version);
         setChecked(true);
@@ -86,9 +100,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await api.logout();
     } finally {
       setVerified(false);
+      queryClient.removeQueries();
       toast('已退出登录', 'info');
     }
-  }, [toast]);
+  }, [toast, queryClient]);
 
   const handleLoginSuccess = useCallback(async () => {
     setVerified(true);
@@ -120,6 +135,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       {modalOpen && (
         <LoginModal
           setupRequired={setupRequired}
+          mode={mode}
+          guestEnabled={guestEnabled}
+          oauthError={oauthError}
           onSuccess={handleLoginSuccess}
           onClose={() => setModalOpen(false)}
         />
@@ -130,10 +148,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
 function LoginModal({
   setupRequired,
+  mode,
+  guestEnabled,
+  oauthError,
   onSuccess,
   onClose,
 }: {
   setupRequired: boolean;
+  mode: 'oauth' | 'password';
+  guestEnabled: boolean;
+  oauthError: string;
   onSuccess: () => void;
   onClose: () => void;
 }) {
@@ -186,16 +210,21 @@ function LoginModal({
       >
         {setupRequired ? (
           <>
-            <h2 className="text-lg font-semibold text-content mb-3">需要配置密码</h2>
-            <p className="text-sm text-muted leading-relaxed">
-              为确保安全，必须设置 <code className="text-accent">PASSWORD</code> 环境变量才能使用本服务。
-              请联系管理员在部署配置中添加该变量后重启服务。
-            </p>
+            <h2 className="text-lg font-semibold text-content mb-3">需要配置认证</h2>
+            <p className="text-sm text-muted leading-relaxed">请联系管理员配置站点登录服务。</p>
           </>
         ) : (
           <>
             <h2 className="text-lg font-semibold text-content mb-1">访问验证</h2>
-            <p className="text-sm text-muted mb-4">请输入密码继续访问</p>
+            {mode === 'oauth' && (
+              <>
+                <p className="text-sm text-muted mb-4">使用现有 GBTGame 论坛账号登录，无需单独注册。</p>
+                {oauthError && <p className="mb-3 text-sm text-danger">{oauthError}</p>}
+                <a href="/api/auth/gbtgame" className="btn-primary w-full block text-center">使用 GBTGame 账号登录</a>
+              </>
+            )}
+            {(mode === 'password' || guestEnabled) && <>
+            <p className="text-sm text-muted mt-4 mb-4">{mode === 'oauth' ? '或使用管理员发放的临时访问码' : '请输入密码继续访问'}</p>
             <form
               onSubmit={(e) => {
                 e.preventDefault();
@@ -208,7 +237,7 @@ function LoginModal({
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 className="input w-full"
-                placeholder="密码"
+                placeholder={mode === 'oauth' ? '临时访问码' : '密码'}
                 autoComplete="current-password"
               />
               {error && <p className="mt-2 text-sm text-danger">{error}</p>}
@@ -216,6 +245,7 @@ function LoginModal({
                 {loading ? '验证中...' : '进入'}
               </button>
             </form>
+            </>}
           </>
         )}
       </div>

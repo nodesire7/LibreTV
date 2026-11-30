@@ -1,12 +1,15 @@
 import { NextResponse } from 'next/server';
-import { SESSION_COOKIE, checkRateLimit, sessionFromCookieHeader, signSession, checkPassword, clearRateLimit, isPasswordConfigured } from '@/lib/auth';
+import { SESSION_COOKIE, checkRateLimit, sessionFromCookieHeader, signSession, checkPassword, clearRateLimit } from '@/lib/auth';
+
+import { authMode, guestConfig } from '@/lib/oauth-config';
+import { checkGuestCode, signOAuthSession, isAuthConfigured, oauthIdentityFromCookieHeader } from '@/lib/auth';
 
 export const runtime = 'nodejs';
 
 export async function POST(req: Request) {
-  if (!isPasswordConfigured()) {
+  if (!isAuthConfigured()) {
     return NextResponse.json(
-      { success: false, error: '服务器未设置 PASSWORD 环境变量，请联系管理员配置' },
+      { success: false, error: '服务器未配置认证，请联系管理员' },
       { status: 503 }
     );
   }
@@ -19,6 +22,11 @@ export async function POST(req: Request) {
     );
   }
 
+  const mode = authMode();
+  if (mode === 'oauth' && !guestConfig()) {
+    return NextResponse.json({ success: false, error: '请使用 GBTGame OAuth 登录' }, { status: 403 });
+  }
+
   let password = '';
   try {
     const body = (await req.json()) as { password?: string };
@@ -27,20 +35,21 @@ export async function POST(req: Request) {
     return NextResponse.json({ success: false, error: '请求格式错误' }, { status: 400 });
   }
 
-  if (!checkPassword(password)) {
+  if (!(mode === 'oauth' ? checkGuestCode(password) : checkPassword(password))) {
     return NextResponse.json({ success: false, error: '密码错误' }, { status: 401 });
   }
 
   clearRateLimit(ip);
-  const { token, expiresAt } = signSession();
-  const res = NextResponse.json({ success: true });
+  const { token, expiresAt } = mode === 'oauth'
+    ? signOAuthSession({ kind: 'guest', id: 'guest', name: '临时访客' }) : signSession();
+  const res = NextResponse.json({ success: true }, { headers: { 'Cache-Control': 'private, no-store' } });
   // Cookie Secure 策略：COOKIE_SECURE 环境变量显式覆盖；否则按 x-forwarded-proto 推导。
   // 不能依赖 req.url——Next.js Route Handler 中它是内部转发地址，并非用户侧的原始协议。
-  const secure = process.env.COOKIE_SECURE === 'true'
+  const secure = mode === 'oauth' || (process.env.COOKIE_SECURE === 'true'
     ? true
     : process.env.COOKIE_SECURE === 'false'
       ? false
-      : (req.headers.get('x-forwarded-proto')?.split(',')[0]?.trim() ?? 'http') === 'https';
+      : (req.headers.get('x-forwarded-proto')?.split(',')[0]?.trim() ?? 'http') === 'https');
   res.cookies.set(SESSION_COOKIE, token, {
     httpOnly: true,
     sameSite: 'lax',
@@ -54,12 +63,13 @@ export async function POST(req: Request) {
 /** GET：查询当前会话状态 */
 export async function GET(req: Request) {
   const verified = sessionFromCookieHeader(req.headers.get('cookie'));
-  return NextResponse.json({ success: true, verified });
+  const user = authMode() === 'oauth' && verified ? oauthIdentityFromCookieHeader(req.headers.get('cookie')) : null;
+  return NextResponse.json({ success: true, verified, user }, { headers: { 'Cache-Control': 'private, no-store' } });
 }
 
 /** DELETE：登出 */
 export async function DELETE() {
-  const res = NextResponse.json({ success: true });
+  const res = NextResponse.json({ success: true }, { headers: { 'Cache-Control': 'private, no-store' } });
   res.cookies.set(SESSION_COOKIE, '', { httpOnly: true, maxAge: 0, path: '/' });
   return res;
 }
