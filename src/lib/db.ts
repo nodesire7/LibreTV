@@ -226,7 +226,7 @@ export async function exportConfig(): Promise<string> {
   if (settings) data[PERSIST_KEY] = settings;
 
   return JSON.stringify({
-    name: 'LibreTV-Settings',
+    name: 'GBT-Settings',
     time: Date.now().toString(),
     cfgVer: '2.0.0',
     data,
@@ -238,7 +238,7 @@ export async function importConfig(content: string): Promise<void> {
     name?: string;
     data?: Record<string, string>;
   };
-  if (config.name !== 'LibreTV-Settings') throw new Error('配置文件格式不正确');
+  if (config.name !== 'GBT-Settings' && config.name !== 'LibreTV-Settings') throw new Error('配置文件格式不正确');
   const data = config.data || {};
 
   if (typeof data[PERSIST_KEY] === 'string') {

@@ -1,12 +1,15 @@
 import { NextResponse } from 'next/server';
-import { SESSION_COOKIE, checkRateLimit, sessionFromCookieHeader, signSession, checkPassword, clearRateLimit, isPasswordConfigured } from '@/lib/auth';
+import { SESSION_COOKIE, checkRateLimit, sessionFromCookieHeader, signSession, checkPassword, clearRateLimit } from '@/lib/auth';
+
+import { authMode } from '@/lib/oauth-config';
+import { isAuthConfigured, oauthIdentityFromCookieHeader } from '@/lib/auth';
 
 export const runtime = 'nodejs';
 
 export async function POST(req: Request) {
-  if (!isPasswordConfigured()) {
+  if (!isAuthConfigured()) {
     return NextResponse.json(
-      { success: false, error: '服务器未设置 PASSWORD 环境变量，请联系管理员配置' },
+      { success: false, error: '服务器未配置认证，请联系管理员' },
       { status: 503 }
     );
   }
@@ -17,6 +20,11 @@ export async function POST(req: Request) {
       { success: false, error: '尝试次数过多，请 10 分钟后再试' },
       { status: 429 }
     );
+  }
+
+  const mode = authMode();
+  if (mode === 'oauth') {
+    return NextResponse.json({ success: false, error: '请使用 GBTGame OAuth 登录' }, { status: 403 });
   }
 
   let password = '';
@@ -33,7 +41,7 @@ export async function POST(req: Request) {
 
   clearRateLimit(ip);
   const { token, expiresAt } = signSession();
-  const res = NextResponse.json({ success: true });
+  const res = NextResponse.json({ success: true }, { headers: { 'Cache-Control': 'private, no-store' } });
   // Cookie Secure 策略：COOKIE_SECURE 环境变量显式覆盖；否则按 x-forwarded-proto 推导。
   // 不能依赖 req.url——Next.js Route Handler 中它是内部转发地址，并非用户侧的原始协议。
   const secure = process.env.COOKIE_SECURE === 'true'
@@ -54,12 +62,13 @@ export async function POST(req: Request) {
 /** GET：查询当前会话状态 */
 export async function GET(req: Request) {
   const verified = sessionFromCookieHeader(req.headers.get('cookie'));
-  return NextResponse.json({ success: true, verified });
+  const user = authMode() === 'oauth' && verified ? oauthIdentityFromCookieHeader(req.headers.get('cookie')) : null;
+  return NextResponse.json({ success: true, verified, user }, { headers: { 'Cache-Control': 'private, no-store' } });
 }
 
 /** DELETE：登出 */
 export async function DELETE() {
-  const res = NextResponse.json({ success: true });
+  const res = NextResponse.json({ success: true }, { headers: { 'Cache-Control': 'private, no-store' } });
   res.cookies.set(SESSION_COOKIE, '', { httpOnly: true, maxAge: 0, path: '/' });
   return res;
 }

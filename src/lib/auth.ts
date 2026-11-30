@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { authMode, oauthConfig } from './oauth-config';
 
 /**
  * 会话鉴权：httpOnly cookie + HMAC 签名。
@@ -17,7 +18,11 @@ export function getPassword(): string {
 }
 
 export function isPasswordConfigured(): boolean {
-  return getPassword().length > 0;
+  return authMode() === 'password' && getPassword().length > 0;
+}
+
+export function isAuthConfigured(): boolean {
+  return authMode() === 'oauth' ? Boolean(oauthConfig()) : isPasswordConfigured();
 }
 
 function getSecret(): string {
@@ -38,7 +43,8 @@ export function signSession(): { token: string; expiresAt: number } {
 
 /** 校验会话 token 的签名与有效期 */
 export function verifySession(token: string | undefined | null): boolean {
-  if (!token) return false;
+  if (authMode() === 'oauth') return Boolean(readOAuthSession(token));
+  if (!isPasswordConfigured() || !token) return false;
   const dot = token.lastIndexOf('.');
   if (dot <= 0) return false;
   const payload = token.slice(0, dot);
@@ -55,7 +61,7 @@ export function verifySession(token: string | undefined | null): boolean {
 /** 恒定时间比较密码（比较 sha256 摘要避免长度泄漏） */
 export function checkPassword(input: string): boolean {
   const password = getPassword();
-  if (!password) return false;
+  if (!isPasswordConfigured() || !password) return false;
   const a = crypto.createHash('sha256').update(input).digest();
   const b = crypto.createHash('sha256').update(password).digest();
   return crypto.timingSafeEqual(a, b);
@@ -70,7 +76,7 @@ export function sessionFromCookieHeader(cookieHeader: string | null): boolean {
     if (eq === -1) continue;
     const name = c.slice(0, eq).trim();
     if (name === SESSION_COOKIE) {
-      return verifySession(decodeURIComponent(c.slice(eq + 1).trim()));
+      try { return verifySession(decodeURIComponent(c.slice(eq + 1).trim())); } catch { return false; }
     }
   }
   return false;
@@ -108,4 +114,50 @@ if (typeof setInterval === 'function') {
   }, 60 * 1000);
   // 不阻止 Node 进程退出
   if (typeof timer.unref === 'function') timer.unref();
+}
+
+
+// Distinct signed payloads prevent a legacy shared-password cookie from being accepted in OAuth mode.
+export type OAuthIdentity = { kind: 'oauth'; id: string; name: string };
+type OAuthSession = OAuthIdentity & { expiresAt: number };
+
+function safeEqual(a: string, b: string): boolean {
+  const aa = Buffer.from(a);
+  const bb = Buffer.from(b);
+  return aa.length === bb.length && crypto.timingSafeEqual(aa, bb);
+}
+
+export function signOAuthSession(identity: OAuthIdentity) {
+  if (!oauthConfig()) throw new Error('OAuth is not configured');
+  const expiresAt = Date.now() + 24 * 60 * 60 * 1000;
+  const payload: OAuthSession = { ...identity, expiresAt };
+  const data = Buffer.from(JSON.stringify(payload)).toString('base64url');
+  const signed = 'v2.' + data;
+  return { token: signed + '.' + hmac('oauth-session:' + signed), expiresAt };
+}
+
+export function readOAuthSession(token: string | null | undefined): OAuthIdentity | null {
+  if (!oauthConfig() || !token || token.length > 4096) return null;
+  const [version, data, signature, extra] = token.split('.');
+  if (version !== 'v2' || !data || !signature || extra !== undefined) return null;
+  if (!safeEqual(signature, hmac('oauth-session:v2.' + data))) return null;
+  try {
+    const session = JSON.parse(Buffer.from(data, 'base64url').toString('utf8')) as OAuthSession;
+    if (typeof session.id !== 'string' || !session.id || typeof session.name !== 'string' ||
+        !Number.isFinite(session.expiresAt) || session.expiresAt <= Date.now()) return null;
+    if (session.kind !== 'oauth') return null;
+    return { kind: session.kind, id: session.id, name: session.name };
+  } catch {
+    return null;
+  }
+}
+
+export function oauthIdentityFromCookieHeader(header: string | null): OAuthIdentity | null {
+  for (const cookie of (header || '').split(';')) {
+    const index = cookie.indexOf('=');
+    if (index < 0 || cookie.slice(0, index).trim() !== SESSION_COOKIE) continue;
+    try { return readOAuthSession(decodeURIComponent(cookie.slice(index + 1).trim())); }
+    catch { return null; }
+  }
+  return null;
 }
